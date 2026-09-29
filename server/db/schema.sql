@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash VARCHAR(255) NULL,
   name VARCHAR(50) NOT NULL,
   phone_number VARCHAR(20) NULL,
-  provider ENUM('LOCAL', 'KAKAO', 'GOOGLE') NOT NULL DEFAULT 'LOCAL',
+  provider ENUM('LOCAL', 'KAKAO') NOT NULL DEFAULT 'LOCAL',
   provider_id VARCHAR(255) NULL,
   marketing_agreed BOOLEAN NOT NULL DEFAULT FALSE,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS categories (
   UNIQUE KEY uq_categories_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 3. 동호회 (clubs) - 위도, 경도 제거 버전
+-- 3. 동호회 (clubs)
 CREATE TABLE IF NOT EXISTS clubs (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   category_id INT UNSIGNED NOT NULL,
@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS clubs (
   conditions TEXT NULL,
   image_url VARCHAR(2048) NULL,
   location_name VARCHAR(255) NOT NULL, -- 주요 활동 장소/주소 (예: "마포구민체육센터" 또는 "서울시 마포구")
+  latitude DECIMAL(10, 8) NULL,
+  longitude DECIMAL(11, 8) NULL,
   regular_meeting_info VARCHAR(255) NULL,
   status ENUM('ACTIVE', 'CLOSED') NOT NULL DEFAULT 'ACTIVE',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -56,6 +58,7 @@ CREATE TABLE IF NOT EXISTS club_leaders (
   assigned_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_club_leaders_club_id (club_id), -- clubs와 1:1 관계 보장
+  UNIQUE KEY uq_club_leaders_user_id (user_id), -- 한 유저는 동호회 하나만 개설 가능
   CONSTRAINT fk_club_leaders_club FOREIGN KEY (club_id) REFERENCES clubs (id) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT fk_club_leaders_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

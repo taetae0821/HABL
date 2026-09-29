@@ -100,6 +100,109 @@ app.post("/auth/signup", async (request, response) => {
   }
 });
 
+app.post("/clubs", async (request, response) => {
+  const {
+    userId,
+    categoryId,
+    name,
+    description,
+    conditions,
+    imageUrl,
+    locationName,
+    latitude,
+    longitude,
+    regularMeetingInfo,
+  } = request.body ?? {};
+  const parsedUserId = Number(userId);
+  const parsedCategoryId = Number(categoryId);
+  const parsedLatitude = latitude == null ? null : Number(latitude);
+  const parsedLongitude = longitude == null ? null : Number(longitude);
+
+  if (
+    !Number.isSafeInteger(parsedUserId) ||
+    parsedUserId <= 0 ||
+    !Number.isSafeInteger(parsedCategoryId) ||
+    parsedCategoryId <= 0 ||
+    typeof name !== "string" ||
+    name.trim().length === 0 ||
+    typeof description !== "string" ||
+    description.trim().length === 0 ||
+    typeof locationName !== "string" ||
+    locationName.trim().length === 0 ||
+    (parsedLatitude !== null &&
+      (!Number.isFinite(parsedLatitude) ||
+        parsedLatitude < -90 ||
+        parsedLatitude > 90)) ||
+    (parsedLongitude !== null &&
+      (!Number.isFinite(parsedLongitude) ||
+        parsedLongitude < -180 ||
+        parsedLongitude > 180))
+  ) {
+    return response.status(400).json({
+      message:
+        "유저, 카테고리, 동호회명, 설명, 활동 장소와 좌표를 확인해주세요.",
+    });
+  }
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const [existingLeader] = await connection.query(
+      `SELECT id FROM club_leaders WHERE user_id = ? LIMIT 1 FOR UPDATE`,
+      [parsedUserId],
+    );
+    if (existingLeader.length > 0) {
+      await connection.rollback();
+      return response.status(409).json({
+        message: "이미 개설한 동호회가 있어 추가로 개설할 수 없습니다.",
+      });
+    }
+
+    const [clubResult] = await connection.query(
+      `INSERT INTO clubs (
+         category_id, name, description, conditions, image_url,
+         location_name, latitude, longitude, regular_meeting_info
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        parsedCategoryId,
+        name.trim(),
+        description.trim(),
+        typeof conditions === "string" ? conditions.trim() || null : null,
+        typeof imageUrl === "string" ? imageUrl.trim() || null : null,
+        locationName.trim(),
+        parsedLatitude,
+        parsedLongitude,
+        typeof regularMeetingInfo === "string"
+          ? regularMeetingInfo.trim() || null
+          : null,
+      ],
+    );
+
+    await connection.query(
+      `INSERT INTO club_leaders (club_id, user_id) VALUES (?, ?)`,
+      [clubResult.insertId, parsedUserId],
+    );
+    await connection.commit();
+
+    return response.status(201).json({ clubId: clubResult.insertId });
+  } catch (error) {
+    await connection.rollback();
+    if (error?.code === "ER_DUP_ENTRY") {
+      return response.status(409).json({
+        message: "이미 개설한 동호회가 있어 추가로 개설할 수 없습니다.",
+      });
+    }
+
+    console.error(error);
+    return response
+      .status(500)
+      .json({ message: "동호회 개설 중 오류가 발생했습니다." });
+  } finally {
+    connection.release();
+  }
+});
+
 app.listen(port, () => {
   console.log(`HABL API listening on port ${port}`);
 });
