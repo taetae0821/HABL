@@ -446,10 +446,10 @@ clubsRouter.post("/:clubId/applications/:userId/reject", requireAuth, (request, 
 
 // ---------- 부원 ----------
 
-// 부원 목록 (이 동호회 부원만 볼 수 있음). 회장이 맨 위.
+// 부원 목록 (회장만 조회 가능). 회장이 맨 위.
 clubsRouter.get("/:clubId/members", requireAuth, async (request, response) => {
   const clubId = parseId(request.params.clubId);
-  await assertMemberOf(pool, clubId, request.user);
+  await assertLeaderOf(pool, clubId, request.user);
 
   const [members] = await pool.query(
     `SELECT m.user_id, u.name, (cl.user_id IS NOT NULL) AS is_leader,
